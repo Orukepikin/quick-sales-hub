@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 type PolicySection = {
   title: string;
   paragraphs?: string[];
@@ -115,7 +117,7 @@ export default function PrivacyPolicyPage() {
     <main className="min-h-screen bg-gray-50 text-gray-800">
       <header className="bg-[#101827] text-white">
         <div className="mx-auto max-w-4xl px-5 py-6">
-          <a href="/" className="font-bold text-lg hover:text-yellow-400">Quick Sales Hub</a>
+          <Link href="/" className="font-bold text-lg hover:text-yellow-400">Quick Sales Hub</Link>
         </div>
       </header>
       <article className="mx-auto max-w-4xl px-5 py-10 sm:py-14">
