@@ -1,4 +1,11 @@
-type PolicySection = {\n  title: string;\n  paragraphs?: string[];\n  bullets?: string[];\n  closing?: string;\n};\n\nconst sections: PolicySection[] = [
+type PolicySection = {
+  title: string;
+  paragraphs?: string[];
+  bullets?: string[];
+  closing?: string;
+};
+
+const sections: PolicySection[] = [
   {
     title: "1. Who we are and how to contact us",
     paragraphs: [
