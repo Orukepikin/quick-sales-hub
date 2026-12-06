@@ -2073,6 +2073,7 @@ function ProfileScreen({
         <Text style={styles.selectLabel}>Bio / Details</Text>
         <TextInput style={[styles.input, styles.textArea]} placeholder="Tell buyers and sellers a little about you." multiline value={form.bio} onChangeText={(bio) => setForm((p) => ({ ...p, bio }))} />
         <PrimaryButton title={saving ? "Saving..." : "Save Profile"} onPress={save} disabled={saving} />
+        <SecondaryButton title="Privacy Policy" onPress={() => Linking.openURL("https://www.quicksalehub.com/legal/privacy")} />
       </View>
       <SecondaryButton title="Log Out" onPress={onLogout} />
     </ScrollView>
