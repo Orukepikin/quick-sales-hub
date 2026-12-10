@@ -1602,15 +1602,32 @@ function PostScreen({
 
     const result = await ImagePicker.launchImageLibraryAsync({
       base64: true,
-      quality: 0.72,
+      quality: 0.55,
       allowsMultipleSelection: true,
+      selectionLimit: Math.max(1, 10 - images.length),
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
     });
 
     if (result.canceled) return;
+
     const selected = result.assets
-      .map((asset) => asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri)
+      .filter((asset) => Boolean(asset.base64))
+      .map((asset) => {
+        const mimeType = (asset as any).mimeType;
+        const supportedMime = ["image/jpeg", "image/png", "image/webp"].includes(mimeType)
+          ? mimeType
+          : "image/jpeg";
+        return `data:${supportedMime};base64,${asset.base64}`;
+      })
       .slice(0, 10 - images.length);
+
+    if (selected.length !== result.assets.length) {
+      Alert.alert(
+        "Some photos could not be read",
+        "Please choose JPG, PNG, or WebP photos from local device storage."
+      );
+    }
+    if (selected.length === 0) return;
     setImages((prev) => [...prev, ...selected].slice(0, 10));
   };
 
@@ -1632,14 +1649,19 @@ function PostScreen({
       setPosting(true);
       const newImages = images.filter((image) => image.startsWith("data:image"));
       const existingImages = images.filter((image) => !image.startsWith("data:image"));
-      const uploaded = newImages.length ? await uploadApi.images(newImages) : { urls: [] };
+      const uploadedUrls: string[] = [];
+      for (const image of newImages) {
+        const uploaded = await uploadApi.images([image]);
+        if (!uploaded.urls?.[0]) throw new Error("A photo upload did not return a public URL.");
+        uploadedUrls.push(uploaded.urls[0]);
+      }
       const payload = {
         title: form.title.trim(),
         category: selectedCategory,
         location,
         price,
         description: form.description.trim() || form.title.trim(),
-        images: [...existingImages, ...(uploaded.urls || [])],
+        images: [...existingImages.filter((image) => /^https:\/\//i.test(image)), ...uploadedUrls],
       };
       if (editing && listing) {
         await listingsApi.update(listing.id, payload);
@@ -1667,7 +1689,7 @@ function PostScreen({
       <Pressable onPress={pickImages} style={styles.uploadBox}>
         <Text style={styles.uploadIcon}>PHOTO</Text>
         <Text style={styles.uploadTitle}>Click to upload photos</Text>
-        <Text style={styles.uploadHelp}>JPG, PNG up to 5MB each. First photo will be the cover image.</Text>
+        <Text style={styles.uploadHelp}>JPG, PNG, or WebP. Photos upload securely one at a time; the first is the cover image.</Text>
       </Pressable>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.photoStrip}>
         {images.map((uri, index) => (
