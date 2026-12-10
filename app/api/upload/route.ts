@@ -36,16 +36,34 @@ function dataUriToUpload(value: string, index: number) {
   };
 }
 
-async function uploadToSupabaseStorage(images: string[], userId: string) {
-  const { error: bucketError } = await supabaseAdmin.storage.createBucket(STORAGE_BUCKET, {
-    public: true,
-    fileSizeLimit: `${MAX_IMAGE_BYTES}`,
-    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
-  });
+async function ensureStorageBucket() {
+  const { data: bucket, error: getError } = await supabaseAdmin.storage.getBucket(STORAGE_BUCKET);
 
-  if (bucketError && !bucketError.message.toLowerCase().includes("already exists")) {
-    throw bucketError;
+  if (getError) {
+    const missing = /not found|does not exist/i.test(getError.message);
+    if (!missing) throw getError;
+
+    const { error: createError } = await supabaseAdmin.storage.createBucket(STORAGE_BUCKET, {
+      public: true,
+      fileSizeLimit: `${MAX_IMAGE_BYTES}`,
+      allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+    });
+    if (createError) throw createError;
+    return;
   }
+
+  if (!bucket.public) {
+    const { error: updateError } = await supabaseAdmin.storage.updateBucket(STORAGE_BUCKET, {
+      public: true,
+      fileSizeLimit: `${MAX_IMAGE_BYTES}`,
+      allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+    });
+    if (updateError) throw updateError;
+  }
+}
+
+async function uploadToSupabaseStorage(images: string[], userId: string) {
+  await ensureStorageBucket();
 
   const urls: string[] = [];
 
@@ -121,8 +139,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ urls });
   } catch (error) {
     console.error("Upload error:", error);
+    const message = error instanceof Error ? error.message : "Upload failed";
     return NextResponse.json(
-      { error: "Upload failed" },
+      { error: message },
       { status: 500 }
     );
   }
