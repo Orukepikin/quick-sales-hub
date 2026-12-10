@@ -15,6 +15,8 @@ export default function ListingDetail({ listing, onClose, onChat }: ListingDetai
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewText, setReviewText] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState("");
 
   const images = listing.images && listing.images.length > 0 ? listing.images : [];
   const hasImages = images.length > 0;
@@ -26,6 +28,45 @@ export default function ListingDetail({ listing, onClose, onChat }: ListingDetai
 
   const nextImage = () => setCurrentImage(prev => (prev + 1) % images.length);
   const prevImage = () => setCurrentImage(prev => (prev - 1 + images.length) % images.length);
+
+  const submitReview = async () => {
+    if (reviewRating === 0 || reviewSubmitting) return;
+
+    setReviewSubmitting(true);
+    setReviewMessage("");
+
+    try {
+      const ordersResponse = await fetch("/api/orders");
+      const ordersData = await ordersResponse.json();
+      if (!ordersResponse.ok) throw new Error(ordersData.error || "Please log in to leave a review");
+
+      const order = (ordersData.orders || []).find((item: any) =>
+        item.listingId === listing.id || item.listing?.id === listing.id
+      );
+      if (!order) throw new Error("Reserve or buy this item before reviewing the seller");
+
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          rating: reviewRating,
+          comment: reviewText.trim() || undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not submit review");
+
+      setReviewMessage("Review saved. Thank you for your feedback.");
+      setReviewRating(0);
+      setReviewText("");
+      setShowReviewForm(false);
+    } catch (error) {
+      setReviewMessage(error instanceof Error ? error.message : "Could not submit review");
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-black/50 z-[200] flex items-center justify-center p-3 sm:p-5 animate-fade-in" onClick={onClose}>
@@ -179,20 +220,16 @@ export default function ListingDetail({ listing, onClose, onChat }: ListingDetai
                 <textarea value={reviewText} onChange={e => setReviewText(e.target.value)}
                   placeholder="Share your experience with this seller..."
                   className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-lg text-sm outline-none focus:border-brand-blue resize-none h-20 mb-3" />
-                <button onClick={() => {
-                  if (reviewRating === 0) return;
-                  setShowReviewForm(false);
-                  setReviewRating(0);
-                  setReviewText("");
-                  // In production, save to database
-                  alert("Review submitted! Thank you for your feedback.");
-                }} className="px-4 py-2 bg-brand-blue text-white rounded-lg text-sm font-display font-bold hover:bg-brand-blue-dark transition-all">
-                  Submit Review
+                <button onClick={submitReview} disabled={reviewRating === 0 || reviewSubmitting}
+                  className="px-4 py-2 bg-brand-blue text-white rounded-lg text-sm font-display font-bold hover:bg-brand-blue-dark transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                  {reviewSubmitting ? "Saving..." : "Submit Review"}
                 </button>
               </div>
             )}
 
-            {/* Sample reviews */}
+            {reviewMessage && <p className="text-sm mb-3 text-gray-700">{reviewMessage}</p>}
+
+            {/* Reviews */}
             <div className="flex flex-col gap-3">
               {listing.verified && (
                 <div className="flex gap-3">
@@ -213,7 +250,7 @@ export default function ListingDetail({ listing, onClose, onChat }: ListingDetai
           <div className="p-3 bg-brand-yellow-bg rounded-xl flex gap-2">
             <Shield size={16} className="text-yellow-700 shrink-0 mt-0.5" />
             <p className="text-xs text-gray-600 leading-relaxed">
-              <strong>Safety tip:</strong> Meet in a public place for transactions. Use in-app escrow payment for online purchases. Never send money before receiving your item.
+              <strong>Safety tip:</strong> Meet in a public place for transactions. Use the secure in-app Paystack checkout. Paystack routes seller proceeds to the seller&apos;s subaccount; Quick Sales Hub does not hold seller funds.
             </p>
           </div>
         </div>
