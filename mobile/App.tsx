@@ -38,6 +38,9 @@ import {
   NotificationItem,
   OrderItem,
   ordersApi,
+  paystackApi,
+  PaystackBank,
+  PayoutStatus,
   ReviewItem,
   reviewsApi,
   setStoredToken,
@@ -2004,9 +2007,58 @@ function ProfileScreen({
     role: user.role || "BUYER",
   });
   const [saving, setSaving] = useState(false);
+  const [payoutLoading, setPayoutLoading] = useState(false);
+  const [payout, setPayout] = useState<PayoutStatus | null>(null);
+  const [banks, setBanks] = useState<PaystackBank[]>([]);
+  const [payoutForm, setPayoutForm] = useState({
+    businessName: user.name || "",
+    bankCode: "",
+    accountNumber: "",
+  });
   const listingCount = user._count?.listings || 0;
   const rating = Number(user.rating || 0);
   const reviews = user.totalRatings || 0;
+
+  const loadPayout = useCallback(async () => {
+    if (form.role !== "SELLER") return;
+    try {
+      setPayoutLoading(true);
+      const data = await paystackApi.getOnboarding();
+      setPayout(data.payout);
+      setBanks(data.banks || []);
+    } catch (error: any) {
+      Alert.alert("Payout setup unavailable", error.message || "Please try again.");
+    } finally {
+      setPayoutLoading(false);
+    }
+  }, [form.role]);
+
+  useEffect(() => {
+    loadPayout();
+  }, [loadPayout]);
+
+  const setupPayout = async () => {
+    if (!payoutForm.businessName.trim() || !payoutForm.bankCode || !/^\d{10}$/.test(payoutForm.accountNumber)) {
+      Alert.alert("Check payout details", "Enter a seller name, select a bank, and enter a valid 10-digit account number.");
+      return;
+    }
+
+    try {
+      setPayoutLoading(true);
+      const data = await paystackApi.setupOnboarding({
+        businessName: payoutForm.businessName.trim(),
+        bankCode: payoutForm.bankCode,
+        accountNumber: payoutForm.accountNumber,
+      });
+      setPayout(data.payout);
+      setPayoutForm((prev) => ({ ...prev, accountNumber: "" }));
+      Alert.alert("Payouts ready", "Paystack will route seller proceeds directly to this account.");
+    } catch (error: any) {
+      Alert.alert("Could not set up payouts", error.message || "Please check the account details and try again.");
+    } finally {
+      setPayoutLoading(false);
+    }
+  };
 
   const changeRole = async (nextRole: string) => {
     setForm((prev) => ({ ...prev, role: nextRole }));
@@ -2073,6 +2125,47 @@ function ProfileScreen({
         <Text style={styles.selectLabel}>Bio / Details</Text>
         <TextInput style={[styles.input, styles.textArea]} placeholder="Tell buyers and sellers a little about you." multiline value={form.bio} onChangeText={(bio) => setForm((p) => ({ ...p, bio }))} />
         <PrimaryButton title={saving ? "Saving..." : "Save Profile"} onPress={save} disabled={saving} />
+        {form.role === "SELLER" && (
+          <View style={styles.payoutPanel}>
+            <Text style={styles.payoutTitle}>Paystack Seller Payouts</Text>
+            <Text style={styles.pendingText}>
+              Buyer payments are processed by Paystack and seller proceeds are routed directly to the seller&apos;s Paystack subaccount. Quick Sales Hub does not hold seller funds.
+            </Text>
+            {payout?.enabled ? (
+              <View>
+                <Text style={styles.payoutReady}>Payout account ready</Text>
+                <Text style={styles.meta}>{payout.accountName || "Verified account"}</Text>
+                <Text style={styles.meta}>{payout.bank || "Bank"} - account ending {payout.accountLast4}</Text>
+              </View>
+            ) : (
+              <>
+                <Text style={styles.selectLabel}>Seller / Business Name</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Seller or business name"
+                  value={payoutForm.businessName}
+                  onChangeText={(businessName) => setPayoutForm((prev) => ({ ...prev, businessName }))}
+                />
+                <SelectRow
+                  label="Settlement Bank"
+                  value={payoutForm.bankCode}
+                  values={banks.map((bank) => [bank.code, bank.name])}
+                  onChange={(bankCode) => setPayoutForm((prev) => ({ ...prev, bankCode }))}
+                />
+                <Text style={styles.selectLabel}>Account Number</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="10-digit account number"
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  value={payoutForm.accountNumber}
+                  onChangeText={(accountNumber) => setPayoutForm((prev) => ({ ...prev, accountNumber: accountNumber.replace(/\D/g, "") }))}
+                />
+                <PrimaryButton title={payoutLoading ? "Checking account..." : "Set Up Seller Payouts"} onPress={setupPayout} disabled={payoutLoading || banks.length === 0} />
+              </>
+            )}
+          </View>
+        )}
         <SecondaryButton title="Privacy Policy" onPress={() => Linking.openURL("https://www.quicksalehub.com/legal/privacy")} />
       </View>
       <SecondaryButton title="Log Out" onPress={onLogout} />
@@ -3297,6 +3390,24 @@ const styles = StyleSheet.create({
     color: colors.blue,
     fontWeight: "900",
     marginTop: 10,
+  },
+  payoutPanel: {
+    marginTop: 18,
+    paddingTop: 18,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  payoutTitle: {
+    color: colors.ink,
+    fontSize: 19,
+    fontWeight: "900",
+    marginBottom: 8,
+  },
+  payoutReady: {
+    color: "#15803d",
+    fontSize: 16,
+    fontWeight: "900",
+    marginBottom: 6,
   },
   profileCard: {
     backgroundColor: colors.white,
