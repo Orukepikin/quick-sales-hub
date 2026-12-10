@@ -24,6 +24,14 @@ export default function ProfileView({ user, listings, savedIds, onSelect, onSave
     location: user?.location || "",
   });
   const [saving, setSaving] = useState(false);
+  const [payout, setPayout] = useState<any>(null);
+  const [banks, setBanks] = useState<Array<{ name: string; code: string }>>([]);
+  const [payoutForm, setPayoutForm] = useState({
+    businessName: user?.name || "",
+    bankCode: "",
+    accountNumber: "",
+  });
+  const [payoutLoading, setPayoutLoading] = useState(false);
 
   useEffect(() => {
     setForm({
@@ -34,6 +42,43 @@ export default function ProfileView({ user, listings, savedIds, onSelect, onSave
       location: user?.location || "",
     });
   }, [user]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    fetch("/api/paystack/onboarding", { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load payout setup");
+        if (active) {
+          setPayout(data.payout);
+          setBanks(data.banks || []);
+        }
+      })
+      .catch((error) => active && toast.error(error.message));
+    return () => { active = false; };
+  }, [user?.id]);
+
+  const setupPayouts = async () => {
+    try {
+      setPayoutLoading(true);
+      const response = await fetch("/api/paystack/onboarding", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payoutForm),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not configure payouts");
+      setPayout(data.payout);
+      setPayoutForm((current) => ({ ...current, accountNumber: "" }));
+      toast.success("Seller payouts are ready");
+    } catch (error: any) {
+      toast.error(error.message || "Could not configure payouts");
+    } finally {
+      setPayoutLoading(false);
+    }
+  };
 
   const saveProfile = async () => {
     try {
@@ -123,6 +168,51 @@ export default function ProfileView({ user, listings, savedIds, onSelect, onSave
           className="mt-4 px-5 py-3 bg-brand-blue text-white rounded-xl font-display font-bold text-sm hover:bg-brand-blue-dark disabled:opacity-60">
           {saving ? "Saving..." : "Save Profile"}
         </button>
+      </div>
+
+      <div className="bg-white rounded-3xl p-6 border border-gray-200 mb-6">
+        <h2 className="font-display text-xl font-bold mb-2">Paystack Seller Payouts</h2>
+        <p className="text-sm text-gray-500 mb-5">
+          Buyer payments are split by Paystack and the seller share settles directly to this bank account. Quick Sales Hub does not hold seller funds.
+        </p>
+        {payout?.enabled ? (
+          <div className="rounded-xl border border-green-200 bg-green-50 p-4">
+            <div className="font-semibold text-green-900">Payouts ready</div>
+            <div className="mt-1 text-sm text-green-800">
+              {payout.accountName} - {payout.bank} - account ending {payout.accountLast4}
+            </div>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 gap-4">
+            <label className="block sm:col-span-2">
+              <span className="block text-sm font-semibold text-gray-700 mb-1.5">Business or seller name</span>
+              <input value={payoutForm.businessName}
+                onChange={(e) => setPayoutForm({ ...payoutForm, businessName: e.target.value })}
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm outline-none focus:border-brand-blue" />
+            </label>
+            <label className="block">
+              <span className="block text-sm font-semibold text-gray-700 mb-1.5">Bank</span>
+              <select value={payoutForm.bankCode}
+                onChange={(e) => setPayoutForm({ ...payoutForm, bankCode: e.target.value })}
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm outline-none focus:border-brand-blue bg-white">
+                <option value="">Select bank</option>
+                {banks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="block text-sm font-semibold text-gray-700 mb-1.5">Account number</span>
+              <input value={payoutForm.accountNumber} inputMode="numeric" maxLength={10}
+                onChange={(e) => setPayoutForm({ ...payoutForm, accountNumber: e.target.value.replace(/\D/g, "") })}
+                placeholder="10-digit account number"
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm outline-none focus:border-brand-blue" />
+            </label>
+            <button onClick={setupPayouts}
+              disabled={payoutLoading || !payoutForm.businessName || !payoutForm.bankCode || payoutForm.accountNumber.length !== 10}
+              className="sm:col-span-2 px-5 py-3 bg-brand-blue text-white rounded-xl font-display font-bold text-sm hover:bg-brand-blue-dark disabled:opacity-60">
+              {payoutLoading ? "Verifying with Paystack..." : "Verify Account and Enable Payouts"}
+            </button>
+          </div>
+        )}
       </div>
 
       <h2 className="font-display text-xl font-bold mb-4">My Listings</h2>
