@@ -26,6 +26,14 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
+  // Paystack must be able to reach these routes without a user session.
+  if (
+    pathname === "/api/payments/callback" ||
+    pathname === "/api/payments/webhook"
+  ) {
+    return NextResponse.next();
+  }
+
   // Only protect API routes that modify data
   if (pathname.startsWith("/api/")) {
     // Allow GET requests to public endpoints
