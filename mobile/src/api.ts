@@ -99,6 +99,25 @@ export const notificationsApi = {
   markRead: (id: string) => apiClient("/api/notifications", { method: "PATCH", body: { id } }),
 };
 
+export type PaystackBank = { name: string; code: string };
+export type PayoutStatus = {
+  enabled: boolean;
+  bank: string | null;
+  accountLast4: string | null;
+  accountName: string | null;
+  onboardedAt: string | null;
+};
+
+export const paystackApi = {
+  getOnboarding: () =>
+    apiClient<{ payout: PayoutStatus; banks: PaystackBank[] }>("/api/paystack/onboarding"),
+  setupOnboarding: (body: { businessName: string; bankCode: string; accountNumber: string }) =>
+    apiClient<{ message: string; payout: PayoutStatus }>("/api/paystack/onboarding", {
+      method: "POST",
+      body,
+    }),
+};
+
 export const driverApi = {
   getVerification: () => apiClient<DriverVerificationStatus>("/api/driver/verification"),
   submitVerification: (body: DriverVerificationInput) =>
