@@ -82,7 +82,17 @@ export async function GET(req: NextRequest) {
 
     const normalizedListings = listings.map((listing: any) => {
       const { savedBy, ...rest } = listing;
-      const images = Array.isArray(rest.images)\n        ? rest.images.filter((image: unknown) => typeof image === "string" && /^https:\\/\\//i.test(image))\n        : [];\n      return { ...rest, images, isSaved: Array.isArray(savedBy) && savedBy.length > 0 };
+      const images = Array.isArray(rest.images)
+        ? rest.images.filter(
+            (image: unknown) =>
+              typeof image === "string" && image.startsWith("https://")
+          )
+        : [];
+      return {
+        ...rest,
+        images,
+        isSaved: Array.isArray(savedBy) && savedBy.length > 0,
+      };
     });
 
     return NextResponse.json({
