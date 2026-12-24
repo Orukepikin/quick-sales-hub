@@ -166,7 +166,7 @@ export default function ListingDetail({ listing, onClose, onChat }: ListingDetai
                 {listing.seller || "Seller"}
                 {listing.verified && <Shield size={14} className="text-brand-blue" />}
               </h4>
-              <p className="text-[13px] text-gray-500">{listing.verified ? "Verified Seller" : "New Seller"} • {listing.loc}</p>
+              <p className="text-[13px] text-gray-500">{listing.businessVerified ? "Business Verified" : listing.verified ? "Verified Seller" : "New Seller"} • {listing.loc}</p>
             </div>
             {whatsappLink && <a href={whatsappLink} target="_blank" rel="noopener noreferrer"
               className="w-10 h-10 bg-[#25D366] rounded-full flex items-center justify-center text-white shrink-0 hover:bg-[#1da851] transition-colors" title="WhatsApp">
