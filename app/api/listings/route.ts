@@ -31,10 +31,12 @@ export async function GET(req: NextRequest) {
     if (promoted === "true") where.isPromoted = true;
 
     if (search) {
-      where.OR = [
-        { title: { contains: search, mode: "insensitive" } },
-        { description: { contains: search, mode: "insensitive" } },
-      ];
+      where.AND = [{
+        OR: [
+          { title: { contains: search, mode: "insensitive" } },
+          { description: { contains: search, mode: "insensitive" } },
+        ],
+      }];
     }
 
     if (minPrice || maxPrice) {
