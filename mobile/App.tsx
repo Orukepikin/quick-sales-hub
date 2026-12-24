@@ -1255,7 +1255,9 @@ function ListingCard({
         <Text style={styles.meta}>{listing.location} - {categoryName(listing.category)}</Text>
         <View style={styles.verifiedRow}>
           <Text style={styles.meta} numberOfLines={1}>Seller: {listing.seller?.name || "Seller"}</Text>
-          {listing.seller?.isVerified && <Text style={styles.verifiedMini}>✓</Text>}
+          {listing.seller && "businessVerified" in listing.seller && listing.seller.businessVerified === true
+            ? <Text style={styles.meta}>Business Verified</Text>
+            : listing.seller?.isVerified && <Text style={styles.verifiedMini}>✓</Text>}
         </View>
       </View>
     </Pressable>
