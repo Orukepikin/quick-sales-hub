@@ -143,15 +143,19 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    await prisma.notification.create({
-      data: {
-        userId: payload.userId,
-        title: "Listing submitted",
-        body: `${listing.title} has been sent to admin for review.`,
-        type: "listing",
-        data: { listingId: listing.id, status: "PENDING" },
-      },
-    });
+    try {
+      await prisma.notification.create({
+        data: {
+          userId: payload.userId,
+          title: "Listing submitted",
+          body: `${listing.title} has been sent to admin for review.`,
+          type: "listing",
+          data: { listingId: listing.id, status: "PENDING" },
+        },
+      });
+    } catch (error) {
+      console.error("Listing submitted notification failed:", error);
+    }
 
     return NextResponse.json({ listing }, { status: 201 });
   } catch (error: any) {
