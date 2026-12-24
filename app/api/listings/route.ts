@@ -1,3 +1,4 @@
+import { supabaseAdmin } from "@/lib/supabase";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getUserFromRequest } from "@/lib/auth";
@@ -82,6 +83,13 @@ export async function GET(req: NextRequest) {
       prisma.listing.count({ where }),
     ]);
 
+    const sellerIds = [...new Set(listings.map(listing => listing.sellerId))];
+    const { data: approvals } = sellerIds.length
+      ? await supabaseAdmin.from("business_verifications").select("user_id")
+          .eq("status", "APPROVED").in("user_id", sellerIds)
+      : { data: [] };
+    const approved = new Set(approvals?.map(row => row.user_id));
+
     const normalizedListings = listings.map((listing: any) => {
       const { savedBy, ...rest } = listing;
       const images = Array.isArray(rest.images)
@@ -93,6 +101,7 @@ export async function GET(req: NextRequest) {
       return {
         ...rest,
         images,
+        seller: { ...rest.seller, businessVerified: approved.has(rest.sellerId) },
         isSaved: Array.isArray(savedBy) && savedBy.length > 0,
       };
     });
