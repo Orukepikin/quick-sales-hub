@@ -1233,11 +1233,12 @@ function ListingCard({
   onToggleSave?: () => void;
 }) {
   const image = listing.images?.[0];
+  const [failedImage, setFailedImage] = useState<string | null>(null);
   return (
     <Pressable onPress={onPress} style={styles.card}>
       <View style={styles.cardMedia}>
-        {image ? (
-          <Image source={{ uri: image }} style={styles.cardImage} resizeMode="cover" />
+        {image && image !== failedImage ? (
+          <Image source={{ uri: image }} style={styles.cardImage} resizeMode="cover" onError={() => setFailedImage(image)} />
         ) : (
           <View style={styles.imagePlaceholder}>
             <Text style={styles.placeholderIcon}>BOX</Text>
