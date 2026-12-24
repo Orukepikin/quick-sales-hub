@@ -216,10 +216,14 @@ export default function HomePage() {
 
   const handlePostListing = async (form: any) => {
     try {
-      let imageUrls = form.images || [];
-      if (imageUrls.length > 0) {
-        const uploaded: any = await uploadApi.images(imageUrls);
-        imageUrls = uploaded.urls || [];
+      const imageUrls: string[] = [];
+      for (const image of form.images || []) {
+        const uploaded: any = await uploadApi.images([image]);
+        const url = uploaded.urls?.[0];
+        if (typeof url !== "string" || !url.startsWith("https://")) {
+          throw new Error("A photo could not be uploaded. Please try again.");
+        }
+        imageUrls.push(url);
       }
       const data: any = await listingsApi.create({
         title: form.title,
@@ -230,7 +234,7 @@ export default function HomePage() {
         images: imageUrls,
       });
       setAllListings(function(prev) { return [mapListing(data.listing)].concat(prev); });
-      toast.success("Ad posted successfully! It is now live.");
+      toast.success("Ad submitted for admin review.");
       setPage(localUser?.role === "seller" || localUser?.role === "both" ? "my-listings" : "home");
     } catch (error: any) {
       toast.error(error.message || "Could not post listing");
