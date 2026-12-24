@@ -43,6 +43,7 @@ const mapListing = (listing: any) => ({
   sellerId: listing.sellerId || listing.seller?.id,
   sellerPhone: listing.seller?.phone,
   verified: Boolean(listing.seller?.isVerified),
+  businessVerified: listing.seller?.businessVerified === true,
   promoted: Boolean(listing.isPromoted),
   views: listing.views || 0,
   saves: listing.saves || 0,
@@ -399,6 +400,7 @@ export default function HomePage() {
           </>
         )}
 
+        {page === "profile" && <a href="/business-verification" className="underline">Business verification</a>}
         {page === "profile" && <ProfileView user={localUser} listings={myListings.filter(function(l) { return l.status === "active"; })} savedIds={savedIds} onSelect={setSelectedListing} onSave={toggleSave} onUserUpdate={function(user) { setLocalUser(function(prev: any) { return Object.assign({}, prev, user, { role: prev?.role || apiRoleToUi(user.role) }); }); }} />}
       </main>
 
