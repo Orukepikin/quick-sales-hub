@@ -1,3 +1,4 @@
+import { supabaseAdmin } from "@/lib/supabase";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getUserFromRequest } from "@/lib/auth";
@@ -31,7 +32,8 @@ export async function GET(req: NextRequest, context: RouteContext) {
       },
     });
 
-    if (!listing) {
+    const viewer = getUserFromRequest(req);
+    if (!listing || (listing.status !== "ACTIVE" && listing.sellerId !== viewer?.userId && viewer?.role !== "ADMIN")) {
       return NextResponse.json(
         { error: "Listing not found" },
         { status: 404 }
@@ -44,7 +46,11 @@ export async function GET(req: NextRequest, context: RouteContext) {
       data: { views: { increment: 1 } },
     });
 
-    return NextResponse.json({ listing });
+    const { data: approved } = await supabaseAdmin.from("business_verifications")
+      .select("user_id").eq("user_id", listing.sellerId).eq("status", "APPROVED").maybeSingle();
+    return NextResponse.json({ listing: {
+      ...listing, seller: { ...listing.seller, businessVerified: Boolean(approved) },
+    } });
   } catch (error) {
     console.error("Get listing error:", error);
     return NextResponse.json(
